@@ -19,3 +19,13 @@ Tap **Sign in to sync** (bottom right) and sign in with Google. Your budget is m
 - `cloud-sync.js` is the shared sync module, also used by the [TimeBudget planner](https://dannyjcl.github.io/weekly-planner/). Both apps are on `dannyjcl.github.io`, so one sign-in covers both.
 - Each app publishes a small `summary`. The budget screen shows this week's free hours and today's tasks from the planner, and the planner shows this month's budget.
 - `firestore.rules` holds the security rules: each user can only read and write their own data.
+
+## Desktop dashboard and spending trend
+
+On a laptop or monitor (1024px and wider) the budget screen is a dashboard: the bottom nav becomes a left sidebar, the month switcher sits in the top bar, and the page splits into a main column (month summary, **Spending Trend** chart, category totals, transactions) and a side rail (add transaction, income, upcoming expenses, planner, semester overview). Phones keep the original single-column layout.
+
+The **Spending Trend** card is the Analytics section:
+- **Month** shows cumulative spending by day for the selected month against a straight budget-pace line and last month's curve, with KPIs (spent, daily average, vs. last month, on-pace-for or biggest day). Hover or touch for a day-by-day tooltip.
+- **Semester** shows spending per month against the monthly budget, with income as a line. Click a bar to jump to that month.
+- The category picker filters either view to one category.
+- Transactions sit on the day they were logged. Totals corrected by hand are added on the last day shown, and the chart notes it.

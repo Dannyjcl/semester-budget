@@ -464,7 +464,8 @@
     border-color: rgba(255,255,255,0.10);
   }
   .nav-item.active svg { color: #6AA6FF; }
-  #cat-label, #txn-list-card, #summary-card, #overview-card { scroll-margin-top: 16px; }
+  #cat-label, #txn-list-card, #summary-card, #overview-card, #trend-card { scroll-margin-top: 16px; }
+  #cat-label { margin-left: 4px; }
 
   /* SYNC PILL + SIGN-IN SHEET from cloud-sync.js, restyled to match */
   #cloudsync-pill {
@@ -478,7 +479,9 @@
     padding: 9px 14px !important;
     opacity: 1 !important;
   }
-  body:has(#screen-budget.active) #cloudsync-pill { bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  @media (max-width: 1023px) {
+    body:has(#screen-budget.active) #cloudsync-pill { bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  }
   #cloudsync-sheet { background: rgba(0,0,0,0.55) !important; font-family: var(--font) !important; }
   #cloudsync-sheet form {
     background: #121826 !important;
@@ -509,6 +512,122 @@
   @media (prefers-reduced-transparency: reduce) {
     .card, .card-accent, .card-success, .card-warn, .card-danger { background: var(--glass-solid); }
     .tabs, .bottom-nav, #cloudsync-pill { background: rgba(26,32,48,0.96) !important; }
+  }
+
+
+  /* DASHBOARD LAYOUT
+     Phone: the two columns melt away (display: contents) and `order` keeps the
+     original single-column order. Desktop (>= 1024px): main column + side rail. */
+  .dash { display: flex; flex-direction: column; }
+  .dash-main, .dash-rail { display: contents; }
+  #summary-card { order: 1; } #income-card { order: 2; } #planned-card { order: 3; }
+  #xapp-card { order: 4; } #add-txn-card { order: 5; } #trend-card { order: 6; }
+  #cat-label { order: 7; } #cat-tracking { order: 8; } #txn-list-card { order: 9; } #overview-card { order: 10; }
+
+  /* SPENDING TREND CARD */
+  .trend-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .trend-title { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .trend-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .trend-controls select { width: auto; min-width: 150px; padding: 7px 34px 7px 12px; font-size: 14px; border-radius: 999px; }
+  .seg { display: flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border); }
+  .seg button {
+    font: 500 13px var(--font); color: #C3CCDB; background: none; border: 1px solid transparent;
+    border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  .seg button.active {
+    color: #fff; font-weight: 600;
+    background: linear-gradient(180deg, rgba(130,170,240,0.42), rgba(80,115,180,0.28));
+    border-color: rgba(255,255,255,0.18);
+  }
+  @media (max-width: 1023px) { .trend-controls { width: 100%; } }
+  .trend-kpis { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px 18px; margin: 16px 0 6px; }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kpi-val { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--faint); margin-top: 1px; }
+  .trend-chart { position: relative; margin: 6px -6px 0; }
+  #trend-svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+  #trend-svg text { font-family: var(--font); fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+  #trend-svg .grid { stroke: rgba(255,255,255,0.07); stroke-width: 1; }
+  #trend-svg .end-label { fill: var(--text); font-weight: 600; font-size: 12px; }
+  #trend-svg .end-label.muted { fill: var(--muted); font-weight: 500; }
+  .trend-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; pointer-events: none; }
+  .trend-tip {
+    position: absolute; top: 0; z-index: 5; pointer-events: none; min-width: 168px;
+    background: rgba(18,24,38,0.96); border: 1px solid var(--glass-border); border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.45); padding: 9px 11px; font-size: 13px;
+  }
+  .trend-tip .tt-h { font-weight: 600; margin-bottom: 5px; }
+  .trend-tip .tt-r { display: flex; align-items: center; gap: 7px; color: var(--muted); margin-top: 3px; }
+  .trend-tip .tt-r b { margin-left: auto; color: var(--text); font-weight: 600; padding-left: 10px; font-variant-numeric: tabular-nums; }
+  .trend-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .trend-legend span, .trend-tip .tt-r { white-space: nowrap; }
+  .sw { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+  .sw.sw-dash { border-top-style: dashed; }
+  .sw.bar { height: 10px; width: 10px; border: none; border-radius: 3px; }
+  .trend-note { font-size: 12px; color: var(--faint); margin-top: 6px; }
+  .trend-table { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .trend-table summary { cursor: pointer; width: fit-content; }
+  .trend-table table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .trend-table th, .trend-table td { text-align: right; padding: 5px 6px; border-top: 1px solid var(--hairline); }
+  .trend-table th:first-child, .trend-table td:first-child { text-align: left; }
+  .trend-table th { color: var(--faint); font-weight: 500; }
+  .trend-table td { color: var(--text); }
+
+  /* DESKTOP / LAPTOP DASHBOARD */
+  @media (min-width: 1024px) {
+    body { padding-bottom: 40px; }
+    .app { max-width: 1440px; padding: 0 28px 0 252px; }
+    #screen-setup { max-width: 560px; margin: 0 auto; }
+    body:has(#screen-setup.active) .app { padding-left: 28px; }
+
+    /* Top bar: title on the left, month switcher on the right */
+    #screen-budget.active { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; column-gap: 20px; }
+    #screen-budget .header { padding: 28px 4px 10px; }
+    #screen-budget .header > div { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+    #screen-budget .app-icon { grid-row: span 2; margin-bottom: 0; width: 48px; height: 48px; }
+    #screen-budget .header h1 { font-size: 28px; }
+    #screen-budget .header p { margin-top: 2px; }
+    #screen-budget .header .edit-btn { display: none; }
+    #screen-budget .tabs { margin: 18px 0 0; width: 440px; }
+    #screen-budget .section { grid-column: 1 / -1; padding: 0; margin-top: 22px; }
+
+    .dash { display: grid; grid-template-columns: minmax(0,1fr) 400px; gap: 20px; align-items: start; }
+    .dash-main, .dash-rail { display: flex; flex-direction: column; min-width: 0; }
+    .dash .card { margin-bottom: 20px; }
+    .dash-rail .txn-cat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Analytics: chart is the hero, category cards sit under it in a grid */
+    .trend-card { padding: 22px 24px 18px; }
+    .trend-title { font-size: 26px; }
+    .trend-kpis { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .kpi-val { font-size: 22px; }
+    #cat-label { margin-top: 2px !important; }
+    #cat-tracking { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    #cat-tracking .card { margin-bottom: 0; }
+    #summary-card .spent-amt { font-size: 36px; }
+    #summary-card .remaining { font-size: 26px; }
+    .txn-sub { white-space: normal; }
+
+    /* Bottom nav becomes a left sidebar */
+    .bottom-nav {
+      left: 20px; top: 20px; bottom: 20px; transform: none;
+      width: 208px; flex-direction: column; justify-content: flex-start;
+      padding: 12px; gap: 4px; border-radius: 26px;
+    }
+    .nav-item { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 12px 14px; border-radius: 16px; font-size: 15px; justify-content: flex-start; }
+    .nav-item svg { width: 22px; height: 22px; }
+    .nav-item:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.04); }
+    .nav-item:last-child { margin-top: auto; }
+    body:has(#screen-setup.active) .bottom-nav { display: none; }
+    #cloudsync-pill { right: 28px !important; bottom: 20px !important; }
+  }
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .app { padding-left: 120px; }
+    .bottom-nav { width: 80px; padding: 10px 8px; }
+    .nav-item { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 11px; justify-content: center; }
+    .dash { grid-template-columns: minmax(0,1fr) 360px; }
+    .dash-rail .pl-row .tile { display: none; }
+    #screen-budget .tabs { width: 380px; }
   }
 
   .screen { display: none; }
@@ -574,7 +693,8 @@
  
     <div class="tabs" id="month-tabs"></div>
  
-    <div class="section">
+    <div class="section dash">
+     <div class="dash-main">
       <div class="card" id="summary-card">
         <div class="summary-top">
           <div class="summary-left">
@@ -592,6 +712,55 @@
         </div>
         <div class="sum-net" id="summary-net"></div>
         <div class="sum-planned" id="summary-planned" style="display:none"></div>
+      </div>
+
+      <div class="card trend-card" id="trend-card">
+        <div class="trend-head">
+          <div>
+            <div class="label" style="margin-bottom:2px">Spending Trend</div>
+            <div class="trend-title" id="trend-title"></div>
+          </div>
+          <div class="trend-controls">
+            <div class="seg" role="group" aria-label="Chart range">
+              <button type="button" data-view="month" onclick="setTrendView('month')">Month</button>
+              <button type="button" data-view="semester" onclick="setTrendView('semester')">Semester</button>
+            </div>
+            <select id="trend-cat" aria-label="Category" onchange="setTrendCat(this.value)"></select>
+          </div>
+        </div>
+        <div class="trend-kpis" id="trend-kpis"></div>
+        <div class="trend-chart" id="trend-chart">
+          <svg id="trend-svg" role="img" aria-labelledby="trend-title"></svg>
+          <div class="trend-tip" id="trend-tip" hidden></div>
+        </div>
+        <div class="trend-legend" id="trend-legend"></div>
+        <details class="trend-table"><summary>Show as table</summary><div id="trend-table"></div></details>
+      </div>
+
+      <div class="label" id="cat-label" style="margin-top:4px">Category Totals</div>
+      <div id="cat-tracking"></div>
+
+      <div class="card" id="txn-list-card">
+        <div class="label" id="txn-list-label">Transactions</div>
+        <div id="txn-list"></div>
+      </div>
+ 
+     </div>
+     <aside class="dash-rail">
+      <div class="card" id="add-txn-card">
+        <div class="label">Add Transaction</div>
+        <div class="txn-grid">
+          <select id="txn-cat"></select>
+          <div class="txn-amt-wrap">
+            <span class="dollar">$</span>
+            <input type="number" id="txn-amt" step="0.01" inputmode="decimal" placeholder="0.00"
+              onkeydown="if(event.key==='Enter')addTransaction()" />
+          </div>
+        </div>
+        <input type="text" id="txn-note" placeholder="Note (optional) — e.g. Kroger"
+          onkeydown="if(event.key==='Enter')addTransaction()" />
+        <button class="btn" onclick="addTransaction()">Add to <span id="txn-month-label"></span></button>
+        <div class="txn-flash" id="txn-flash"></div>
       </div>
 
       <div class="card" id="income-card">
@@ -655,30 +824,6 @@
         <div class="xapp-sub" id="xapp-sub"></div>
       </a>
 
-      <div class="card" id="add-txn-card">
-        <div class="label">Add Transaction</div>
-        <div class="txn-grid">
-          <select id="txn-cat"></select>
-          <div class="txn-amt-wrap">
-            <span class="dollar">$</span>
-            <input type="number" id="txn-amt" step="0.01" inputmode="decimal" placeholder="0.00"
-              onkeydown="if(event.key==='Enter')addTransaction()" />
-          </div>
-        </div>
-        <input type="text" id="txn-note" placeholder="Note (optional) — e.g. Kroger"
-          onkeydown="if(event.key==='Enter')addTransaction()" />
-        <button class="btn" onclick="addTransaction()">Add to <span id="txn-month-label"></span></button>
-        <div class="txn-flash" id="txn-flash"></div>
-      </div>
-
-      <div class="label" id="cat-label" style="margin-top:4px">Category Totals</div>
-      <div id="cat-tracking"></div>
-
-      <div class="card" id="txn-list-card">
-        <div class="label" id="txn-list-label">Transactions</div>
-        <div id="txn-list"></div>
-      </div>
- 
       <div class="card card-accent" id="overview-card">
         <div class="overview-title">Semester Overview</div>
         <div id="overview-rows"></div>
@@ -691,13 +836,14 @@
           <span id="overview-income-amt"></span>
         </div>
       </div>
+     </aside>
     </div>
     <nav class="bottom-nav" id="bottom-nav" aria-label="Sections">
       <button class="nav-item active" data-target="summary-card" onclick="navTo(this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
         <span>Budget</span>
       </button>
-      <button class="nav-item" data-target="cat-label" onclick="navTo(this)">
+      <button class="nav-item" data-target="trend-card" onclick="navTo(this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 20v-8M12 20V5M18 20v-11"/></svg>
         <span>Analytics</span>
       </button>
@@ -853,11 +999,14 @@ function setNavActive(btn) {
   document.querySelectorAll("#bottom-nav .nav-item").forEach(b => b.classList.toggle("active", b === btn));
 }
 // Highlight the tab for the part of the screen you're looking at (DOM order)
-const NAV_SPY = [["summary-card", "summary-card"], ["cat-label", "cat-label"], ["txn-list-card", "txn-list-card"], ["overview-card", "cat-label"]];
+// On the desktop dashboard the overview sits in the side rail, so it is left out there
+const NAV_SPY = [["summary-card", "summary-card"], ["trend-card", "trend-card"], ["txn-list-card", "txn-list-card"], ["overview-card", "trend-card"]];
+const DESKTOP = window.matchMedia("(min-width: 1024px)");
 window.addEventListener("scroll", () => {
   if (!document.getElementById("screen-budget").classList.contains("active")) return;
   let target = "summary-card";
   for (const [id, navTarget] of NAV_SPY) {
+    if (DESKTOP.matches && id === "overview-card") continue;
     const el = document.getElementById(id);
     if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.35) target = navTarget;
   }
@@ -1325,6 +1474,288 @@ function renderPlanned() {
   }).join("");
 }
 
+// ── SPENDING TREND CHART (Analytics) ─────────
+// Month view: cumulative spending by day, against a straight budget-pace line
+// and last month's curve. Semester view: one bar per month against the budget.
+let trendView = "month", trendCat = "";
+try { trendView = localStorage.getItem("sb-trend-view") === "semester" ? "semester" : "month"; } catch (e) {}
+const TREND = { blue: "#7FB2FF", green: "#5FD38D", gray: "#9AA4B8" };
+
+function setTrendView(v) {
+  trendView = v;
+  try { localStorage.setItem("sb-trend-view", v); } catch (e) {}
+  renderTrend();
+}
+function setTrendCat(v) { trendCat = v; renderTrend(); }
+
+function daysIn(mi) { return new Date(semYear(), mi + 8, 0).getDate(); }
+function shortDate(mi, day) { return new Date(semYear(), mi + 7, day).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+function signed(n) { return (n < 0 ? "-" : "") + fmt(n); }
+
+// Spending for one month, day by day. Transactions are placed on the day they were
+// logged; one logged before or after its month goes on the first or last day.
+// Totals corrected by hand (tap a category total) are added on the last day shown.
+function monthDaily(mi, cat) {
+  const N = daysIn(mi), daily = new Array(N + 1).fill(0);
+  const names = new Set(categories.map(c => c.name));
+  const isCur = mi === calIdx;
+  const lastDay = isCur ? Math.min(new Date().getDate(), N) : N;
+  let logged = 0;
+  txns.forEach(t => {
+    if (t.m !== mi || (cat ? t.cat !== cat : !names.has(t.cat))) return;
+    const dt = new Date(t.d);
+    let day;
+    if (dt.getFullYear() === semYear() && dt.getMonth() === mi + 7) day = dt.getDate();
+    else day = dt < new Date(semYear(), mi + 7, 1) ? 1 : lastDay;
+    daily[Math.min(day, N)] += t.amt; logged += t.amt;
+  });
+  const total = cat ? getActual(mi, cat) : monthSummary(mi).ts;
+  const adj = round2(total - logged);
+  if (Math.abs(adj) >= 0.01) daily[lastDay] += adj;
+  const cum = []; let run = 0;
+  for (let d = 1; d <= N; d++) { run += daily[d]; cum[d] = round2(run); }
+  return { N, daily, cum, total: round2(total), adj, lastDay, isCur, future: calIdx >= 0 && mi > calIdx };
+}
+function catBudget(cat) {
+  return cat ? (parseFloat((categories.find(c => c.name === cat) || {}).budget) || 0)
+             : categories.reduce((s, c) => s + (parseFloat(c.budget) || 0), 0);
+}
+function niceMax(v) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 8 ? 8 : 10) * p; // quarters stay round
+}
+function axisMoney(n) { return n >= 1000 ? "$" + (n / 1000).toFixed(n % 1000 ? 1 : 0) + "k" : "$" + Math.round(n); }
+function kpi(label, val, sub) {
+  return `<div><div class="kpi-label">${label}</div><div class="kpi-val">${val}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ""}</div>`;
+}
+
+function renderTrend() {
+  if (!document.getElementById("screen-budget").classList.contains("active")) return;
+  const sel = document.getElementById("trend-cat");
+  if (trendCat && !categories.some(c => c.name === trendCat)) trendCat = "";
+  sel.innerHTML = `<option value="">All categories</option>` +
+    categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("");
+  sel.value = trendCat;
+  document.querySelectorAll("#trend-card .seg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.view === trendView);
+    b.setAttribute("aria-pressed", b.dataset.view === trendView);
+  });
+  if (trendView === "semester") renderTrendSemester(); else renderTrendMonth();
+}
+
+// Shared SVG frame: returns geometry helpers for a chart of the given size
+function trendFrame(yMax) {
+  const box = document.getElementById("trend-chart");
+  const W = Math.max(280, box.clientWidth), H = DESKTOP.matches ? 280 : 210;
+  const m = { l: 44, r: 56, t: 12, b: 26 };
+  const svg = document.getElementById("trend-svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const y = v => m.t + (H - m.t - m.b) * (1 - v / yMax);
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = yMax * i / 4;
+    grid += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>` +
+            `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${axisMoney(v)}</text>`;
+  }
+  return { svg, box, W, H, m, y, grid };
+}
+function clearTip() { document.getElementById("trend-tip").hidden = true; }
+function showTip(box, x, html) {
+  const tip = document.getElementById("trend-tip");
+  tip.innerHTML = html; tip.hidden = false;
+  const w = tip.offsetWidth, bw = box.clientWidth;
+  tip.style.left = Math.max(0, Math.min(bw - w, x > bw / 2 ? x - w - 14 : x + 14)) + "px";
+}
+function tipRow(sw, label, val) { return `<div class="tt-r">${sw}${label}<b>${val}</b></div>`; }
+function setEmpty(on, msg) {
+  let e = document.querySelector("#trend-chart .trend-empty");
+  if (!on) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement("div"); e.className = "trend-empty"; document.getElementById("trend-chart").appendChild(e); }
+  e.textContent = msg;
+}
+
+function renderTrendMonth() {
+  const mi = activeMonth, cat = trendCat || null;
+  const cur = monthDaily(mi, cat);
+  const prev = mi > 0 ? monthDaily(mi - 1, cat) : null;
+  const budget = catBudget(cat);
+  const N = cur.N, shown = cur.future ? 0 : cur.lastDay;
+  const label = cat ? `${MONTHS[mi]} · ${cat}` : MONTHS[mi];
+  document.getElementById("trend-title").textContent = label;
+
+  // KPIs
+  const avg = shown ? cur.cum[shown] / shown : 0;
+  let k = kpi("Spent", signed(cur.total), budget ? `of ${fmt(budget)} budget` : "no budget set");
+  k += kpi("Daily average", fmt(avg), shown ? `over ${shown} day${shown === 1 ? "" : "s"}` : "");
+  if (prev && prev.total) {
+    const sameDay = Math.min(shown || N, prev.N), p = prev.cum[sameDay], c = cur.cum[Math.min(shown || N, N)] || 0;
+    const diff = round2(c - p), pct = p ? Math.round(diff / p * 100) : null;
+    k += kpi(cur.isCur ? `vs. ${MONTHS[mi - 1].slice(0, 3)} by day ${sameDay}` : `vs. ${MONTHS[mi - 1]}`,
+      `<span style="color:${diff > 0 ? "var(--danger)" : "var(--success)"}">${diff > 0 ? "+" : "-"}${fmt(diff)}</span>`,
+      pct === null ? "" : `${Math.abs(pct)}% ${diff > 0 ? "more" : "less"}`);
+  } else k += kpi("vs. last month", "—", mi === 0 ? "first month of the semester" : "nothing logged last month");
+  if (cur.isCur && shown) {
+    const proj = round2(avg * N);
+    k += kpi("On pace for", fmt(proj), budget ? (proj > budget ? `${fmt(proj - budget)} over budget` : `${fmt(budget - proj)} under budget`) : "by month end");
+  } else {
+    let bd = 0; for (let d = 1; d <= N; d++) if (cur.daily[d] > cur.daily[bd] || !bd) bd = d;
+    k += kpi("Biggest day", cur.daily[bd] > 0 ? fmt(cur.daily[bd]) : "—", cur.daily[bd] > 0 ? shortDate(mi, bd) : "");
+  }
+  document.getElementById("trend-kpis").innerHTML = k;
+
+  // Chart
+  const prevMax = prev ? Math.max(0, ...prev.cum.slice(1)) : 0;
+  const curMax = shown ? Math.max(0, ...cur.cum.slice(1, shown + 1)) : 0;
+  const yMax = niceMax(Math.max(curMax, budget, prevMax) * 1.08);
+  const f = trendFrame(yMax);
+  const x = d => f.m.l + (f.W - f.m.l - f.m.r) * (d - 1) / (N - 1);
+  let g = f.grid;
+  [1, 8, 15, 22, N].forEach(d => { g += `<text x="${x(d)}" y="${f.H - 6}" text-anchor="middle">${shortDate(mi, d)}</text>`; });
+  if (budget) {
+    g += `<line x1="${x(1)}" y1="${f.y(budget / N)}" x2="${x(N)}" y2="${f.y(budget)}" stroke="${TREND.gray}" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>`;
+    g += `<text class="end-label muted" x="${x(N) + 6}" y="${f.y(budget) + 4}">Budget</text>`;
+  }
+  if (prev && prev.total) {
+    const pts = []; for (let d = 1; d <= Math.min(N, prev.N); d++) pts.push(`${x(d)},${f.y(Math.max(0, prev.cum[d]))}`);
+    g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${TREND.gray}" stroke-width="1.5" opacity="0.45" stroke-linejoin="round"/>`;
+  }
+  if (shown) {
+    const pts = []; for (let d = 1; d <= shown; d++) pts.push([x(d), f.y(Math.max(0, cur.cum[d]))]);
+    const line = pts.map(p => p.join(",")).join(" ");
+    g += `<defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${TREND.blue}" stop-opacity="0.28"/><stop offset="1" stop-color="${TREND.blue}" stop-opacity="0"/></linearGradient></defs>`;
+    g += `<polygon points="${x(1)},${f.y(0)} ${line} ${x(shown)},${f.y(0)}" fill="url(#trend-fill)"/>`;
+    g += `<polyline points="${line}" fill="none" stroke="${TREND.blue}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const [ex, ey] = pts[pts.length - 1];
+    g += `<circle cx="${ex}" cy="${ey}" r="4.5" fill="${TREND.blue}" stroke="#121826" stroke-width="2"/>`;
+    const budgetY = budget ? f.y(budget) : -99;
+    if (shown === N && Math.abs(ey - budgetY) < 14) g += ``; // value shown in tooltip instead of colliding with "Budget"
+    else g += `<text class="end-label" x="${ex + (shown > N - 3 ? 8 : 10)}" y="${ey + 4}">${axisMoney(Math.max(0, cur.cum[shown]))}</text>`;
+  }
+  g += `<line id="trend-cross" y1="${f.m.t}" y2="${f.H - f.m.b}" stroke="rgba(255,255,255,0.35)" stroke-width="1" visibility="hidden"/>`;
+  g += `<g id="trend-dots"></g>`;
+  g += `<rect x="${f.m.l - 10}" y="0" width="${f.W - f.m.l - f.m.r + 20}" height="${f.H}" fill="transparent" id="trend-hit"/>`;
+  f.svg.innerHTML = g;
+  setEmpty(!shown || !cur.total && !curMax, cur.future ? `${MONTHS[mi]} hasn’t started yet` : `No spending logged for ${label}`);
+
+  // Hover / touch
+  const hit = document.getElementById("trend-hit");
+  const move = ev => {
+    const pt = ev.touches ? ev.touches[0] : ev;
+    const r = f.svg.getBoundingClientRect(), px = (pt.clientX - r.left) * f.W / r.width;
+    const d = Math.max(1, Math.min(N, Math.round(1 + (px - f.m.l) / (f.W - f.m.l - f.m.r) * (N - 1))));
+    const cx = x(d);
+    const cross = document.getElementById("trend-cross");
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+    let dots = "", rows = "";
+    if (d <= shown) {
+      dots += `<circle cx="${cx}" cy="${f.y(Math.max(0, cur.cum[d]))}" r="4.5" fill="${TREND.blue}" stroke="#121826" stroke-width="2"/>`;
+      rows += tipRow(`<span class="sw" style="border-color:${TREND.blue}"></span>`, "Month to date", signed(cur.cum[d]));
+      rows += tipRow(`<span class="sw" style="border-color:transparent"></span>`, "That day", signed(cur.daily[d]));
+    }
+    if (budget) rows += tipRow(`<span class="sw sw-dash" style="border-color:${TREND.gray}"></span>`, "Budget pace", fmt(budget * d / N));
+    if (prev && prev.total && d <= prev.N) {
+      dots += `<circle cx="${cx}" cy="${f.y(Math.max(0, prev.cum[d]))}" r="3.5" fill="${TREND.gray}" stroke="#121826" stroke-width="2" opacity="0.8"/>`;
+      rows += tipRow(`<span class="sw" style="border-color:${TREND.gray};opacity:.6"></span>`, `${MONTHS[mi - 1].slice(0, 3)} by day ${d}`, signed(prev.cum[d]));
+    }
+    document.getElementById("trend-dots").innerHTML = dots;
+    showTip(f.box, cx * r.width / f.W, `<div class="tt-h">${shortDate(mi, d)}</div>${rows}`);
+  };
+  const leave = () => { document.getElementById("trend-cross").setAttribute("visibility", "hidden"); document.getElementById("trend-dots").innerHTML = ""; clearTip(); };
+  hit.addEventListener("mousemove", move); hit.addEventListener("mouseleave", leave);
+  hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
+  hit.addEventListener("touchend", () => setTimeout(leave, 1500));
+
+  // Legend + note + table
+  let lg = `<span><span class="sw" style="border-color:${TREND.blue}"></span>${esc(MONTHS[mi])}</span>`;
+  if (budget) lg += `<span><span class="sw sw-dash" style="border-color:${TREND.gray}"></span>Budget pace</span>`;
+  if (prev && prev.total) lg += `<span><span class="sw" style="border-color:${TREND.gray};opacity:.55"></span>${esc(MONTHS[mi - 1])}</span>`;
+  if (Math.abs(cur.adj) >= 0.01) lg += `<div class="trend-note" style="width:100%">Includes ${signed(cur.adj)} of totals corrected by hand, shown on ${shortDate(mi, cur.lastDay)}.</div>`;
+  document.getElementById("trend-legend").innerHTML = lg;
+  let tb = `<table><tr><th>Day</th><th>Spent</th><th>Month to date</th>${budget ? "<th>Budget pace</th>" : ""}</tr>`;
+  for (let d = 1; d <= shown; d++) if (cur.daily[d]) tb += `<tr><td>${shortDate(mi, d)}</td><td>${signed(cur.daily[d])}</td><td>${signed(cur.cum[d])}</td>${budget ? `<td>${fmt(budget * d / N)}</td>` : ""}</tr>`;
+  document.getElementById("trend-table").innerHTML = tb + "</table>";
+}
+
+function renderTrendSemester() {
+  const cat = trendCat || null, budget = catBudget(cat);
+  document.getElementById("trend-title").textContent = cat ? `Fall semester · ${cat}` : "Fall semester";
+  const spent = MONTHS.map((_, i) => round2(cat ? getActual(i, cat) : monthSummary(i).ts));
+  const inc = cat ? null : MONTHS.map((_, i) => monthIncome(i));
+  const active = spent.map((v, i) => v !== 0 || i <= calIdx);
+  const used = spent.filter((v, i) => active[i] && (calIdx < 0 || i <= calIdx));
+  const total = round2(spent.reduce((a, b) => a + b, 0));
+  const hi = spent.reduce((b, v, i) => v > spent[b] ? i : b, 0);
+  let k = kpi("Semester spent", signed(total), budget ? `of ${fmt(budget * MONTHS.length)} budget` : "");
+  k += kpi("Monthly average", fmt(used.length ? total / used.length : 0), `${used.length} month${used.length === 1 ? "" : "s"}`);
+  k += kpi("Highest month", spent[hi] > 0 ? MONTHS[hi] : "—", spent[hi] > 0 ? fmt(spent[hi]) : "");
+  if (inc) { const net = round2(semIncome() - total); k += kpi("Semester net", `<span style="color:${net >= 0 ? "var(--success)" : "var(--danger)"}">${net >= 0 ? "+" : "-"}${fmt(net)}</span>`, `${fmt(semIncome())} income`); }
+  else k += kpi("Budget / month", fmt(budget), "");
+  document.getElementById("trend-kpis").innerHTML = k;
+
+  const yMax = niceMax(Math.max(budget, ...spent, ...(inc || [0])) * 1.08);
+  const f = trendFrame(yMax);
+  const n = MONTHS.length, slot = (f.W - f.m.l - f.m.r) / n, bw = Math.min(56, slot * 0.5);
+  const cx = i => f.m.l + slot * (i + 0.5);
+  let g = f.grid, labels = "";
+  MONTHS.forEach((mo, i) => {
+    g += `<text x="${cx(i)}" y="${f.H - 6}" text-anchor="middle" ${i === activeMonth ? 'style="fill:var(--text);font-weight:600"' : ""}>${mo.slice(0, 3)}</text>`;
+    const v = Math.max(0, spent[i]);
+    if (v > 0) {
+      const top = f.y(v), h = Math.max(2, f.y(0) - top), r = Math.min(4, h / 2);
+      g += `<path d="M${cx(i) - bw / 2},${f.y(0)} V${top + r} q0,-${r} ${r},-${r} H${cx(i) + bw / 2 - r} q${r},0 ${r},${r} V${f.y(0)} Z" fill="${TREND.blue}" opacity="${i === activeMonth ? 1 : 0.55}"/>`;
+      const inside = h > 30;
+      labels += `<text class="end-label" paint-order="stroke" stroke="${inside ? (i === activeMonth ? TREND.blue : "#3d5582") : "#121826"}" stroke-width="4" x="${cx(i)}" y="${inside ? top + 17 : top - 7}" text-anchor="middle" style="${inside ? `fill:${i === activeMonth ? "#0b1322" : "var(--text)"}` : ""}">${axisMoney(v)}</text>`;
+    }
+  });
+  if (budget) {
+    g += `<line x1="${f.m.l}" x2="${f.W - f.m.r}" y1="${f.y(budget)}" y2="${f.y(budget)}" stroke="${TREND.gray}" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8"/>`;
+    g += `<text class="end-label muted" x="${f.W - f.m.r + 6}" y="${f.y(budget) + 4}">Budget</text>`;
+  }
+  if (inc && inc.some(v => v > 0)) {
+    const pts = inc.map((v, i) => `${cx(i)},${f.y(v)}`).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${TREND.green}" stroke-width="2" stroke-linejoin="round"/>`;
+    inc.forEach((v, i) => { g += `<circle cx="${cx(i)}" cy="${f.y(v)}" r="4" fill="${TREND.green}" stroke="#121826" stroke-width="2"/>`; });
+    g += `<text class="end-label muted" x="${f.W - f.m.r + 6}" y="${f.y(inc[n - 1]) + 4}">Income</text>`;
+  }
+  g += labels;
+  MONTHS.forEach((_, i) => { g += `<rect class="trend-bar-hit" data-i="${i}" x="${cx(i) - slot / 2}" y="0" width="${slot}" height="${f.H}" fill="transparent" style="cursor:pointer"/>`; });
+  f.svg.innerHTML = g;
+  setEmpty(!spent.some(v => v > 0) && !(inc && inc.some(v => v > 0)), cat ? `No ${cat} spending logged yet` : "No spending logged yet");
+
+  f.svg.querySelectorAll(".trend-bar-hit").forEach(el => {
+    const i = +el.dataset.i;
+    const show = () => {
+      let rows = tipRow(`<span class="sw bar" style="background:${TREND.blue}"></span>`, "Spent", signed(spent[i]));
+      if (budget) rows += tipRow(`<span class="sw sw-dash" style="border-color:${TREND.gray}"></span>`, "Budget", fmt(budget));
+      if (inc) { rows += tipRow(`<span class="sw" style="border-color:${TREND.green}"></span>`, "Income", fmt(inc[i]));
+                 const net = round2(inc[i] - spent[i]); rows += tipRow(`<span class="sw" style="border-color:transparent"></span>`, "Net", (net >= 0 ? "+" : "-") + fmt(net)); }
+      const r = f.svg.getBoundingClientRect();
+      showTip(f.box, cx(i) * r.width / f.W, `<div class="tt-h">${MONTHS[i]}</div>${rows}<div class="kpi-sub" style="margin-top:6px">Click to open ${MONTHS[i]}</div>`);
+    };
+    el.addEventListener("mouseenter", show); el.addEventListener("mouseleave", clearTip);
+    el.addEventListener("click", () => { clearTip(); setMonth(i); });
+  });
+
+  let lg = `<span><span class="sw bar" style="background:${TREND.blue}"></span>Spent</span>`;
+  if (budget) lg += `<span><span class="sw sw-dash" style="border-color:${TREND.gray}"></span>Monthly budget</span>`;
+  if (inc) lg += `<span><span class="sw" style="border-color:${TREND.green}"></span>Income</span>`;
+  document.getElementById("trend-legend").innerHTML = lg;
+  let tb = `<table><tr><th>Month</th><th>Spent</th>${budget ? "<th>Budget</th>" : ""}${inc ? "<th>Income</th><th>Net</th>" : ""}</tr>`;
+  MONTHS.forEach((mo, i) => { tb += `<tr><td>${mo}</td><td>${signed(spent[i])}</td>${budget ? `<td>${fmt(budget)}</td>` : ""}${inc ? `<td>${fmt(inc[i])}</td><td>${(inc[i] - spent[i] >= 0 ? "+" : "-") + fmt(inc[i] - spent[i])}</td>` : ""}</tr>`; });
+  document.getElementById("trend-table").innerHTML = tb + "</table>";
+}
+
+let trendResize = null, trendW = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(trendResize);
+  trendResize = setTimeout(() => {
+    const w = document.getElementById("trend-chart").clientWidth;
+    if (w !== trendW) { trendW = w; renderTrend(); }
+  }, 120);
+});
+DESKTOP.addEventListener("change", () => renderTrend());
+
 function renderBudget() {
   renderTabs();
   renderSummary();
@@ -1334,6 +1765,7 @@ function renderBudget() {
   renderCatTracking();
   renderTxnList();
   renderOverview();
+  renderTrend();
   saveData();
 }
  
