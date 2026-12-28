@@ -292,6 +292,14 @@
     border-radius: 999px; cursor: pointer; font-family: var(--font);
   }
   .per-btn.yr { color: #FFD08A; border-color: rgba(255,190,100,0.45); background: rgba(255,170,60,0.12); }
+  .per-btn.once { color: #CDB6FF; border-color: rgba(180,150,255,0.5); background: rgba(150,110,255,0.14); }
+  .cat-once { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding-left: 2px; font-size: 13px; color: var(--muted); }
+  .cat-once select { flex: 1; padding: 7px 8px; font-size: 14px; min-height: 0; }
+  .sum-onetime { margin-top: 10px; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.4;
+    color: #DCCBFF; background: rgba(150,110,255,0.12); border: 1px solid rgba(180,150,255,0.32); }
+  .sum-onetime b { font-weight: 700; color: #fff; }
+  .ot-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    color: #DCCBFF; background: rgba(150,110,255,0.16); border: 1px solid rgba(180,150,255,0.35); vertical-align: 1px; }
   .setup-hint { font-size: 13px; color: var(--muted); margin: -4px 0 12px; line-height: 1.4; }
 
   /* INCOME STREAMS (setup) */
@@ -451,6 +459,11 @@
   .pl-row .txn-sub { white-space: normal; }
   @media (max-width: 360px) { .pl-row .tile { display: none; } }
   .pl-row.paid .txn-cat, .pl-row.paid .txn-amt { text-decoration: line-through; color: var(--muted); }
+  .pl-actual { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .pl-actual input { width: 96px; padding: 5px 8px; font-size: 14px; min-height: 0; }
+  .pl-diff { font-weight: 600; }
+  .pl-diff.under { color: var(--success); }
+  .pl-diff.over { color: var(--danger); }
   .pl-row.paid .pl-pay { background: rgba(255,255,255,0.07); border-color: var(--glass-border); color: var(--muted); }
   .sum-planned { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-top: 6px; }
   .sum-planned b { font-weight: 700; }
@@ -701,7 +714,7 @@
  
       <div class="card">
         <div class="label">Budget Categories</div>
-        <div class="setup-hint">Tap /mo to switch a category to a yearly cost (dues, insurance, subscriptions). Yearly costs count as 1/12 per month.</div>
+        <div class="setup-hint">Tap /mo to change how a category counts. <b>/yr</b> spreads a yearly cost over 12 months. <b>once</b> puts a lump sum (like dues paid in one go) all in the month you pick.</div>
         <div id="cat-list"></div>
         <div class="add-cat-row">
           <input type="text" id="new-cat-input" placeholder="Add a category..." style="font-size:14px;padding:9px 12px" onkeydown="if(event.key==='Enter')addCategory()" />
@@ -717,6 +730,10 @@
         <div class="budget-sub" id="preview-yearly-row" style="display:none">
           <span>Includes yearly costs</span>
           <span id="preview-yearly">$0.00</span>
+        </div>
+        <div class="budget-sub" id="preview-once-row" style="display:none">
+          <span>One-time costs, in their own months</span>
+          <span id="preview-once">$0.00</span>
         </div>
         <div class="budget-sub">
           <span id="preview-inc-label">Expected income this year</span>
@@ -764,6 +781,7 @@
         </div>
         <div class="sum-net" id="summary-net"></div>
         <div class="sum-planned" id="summary-planned" style="display:none"></div>
+        <div class="sum-onetime" id="summary-onetime" style="display:none"></div>
       </div>
 
       <div class="card trend-card" id="trend-card">
@@ -955,8 +973,10 @@ let txns = JSON.parse(localStorage.getItem('sb-txns')) || [];
 // Income log: [{ id, m, src, amt, note, d, rec, end }]
 //   rec=true  -> repeats every month from m on (until month `end`, if set)
 let incomes = JSON.parse(localStorage.getItem('sb-incomes')) || [];
-// Planned (upcoming) expenses: [{ id, name, amt, due:"YYYY-MM-DD", cat, paid, txnId }]
-//   "Mark paid" logs a real transaction in the due month and links it via txnId
+// Planned (upcoming) expenses: [{ id, name, amt, due:"YYYY-MM-DD", cat, paid, txnId, actual }]
+//   amt is what was planned; actual is what was really spent (optional, typed in before "Mark paid")
+//   "Mark paid" logs a real transaction for the actual amount (or the planned one if none was typed)
+//   in the due month and links it via txnId
 let planned = JSON.parse(localStorage.getItem('sb-planned')) || [];
 // Expected income streams: [{ id, name, amt, from, to }] — amt per month, from/to are month ids (to=null: no end)
 let streams = JSON.parse(localStorage.getItem('sb-streams'));
@@ -1065,11 +1085,17 @@ function fmt(n) {
 function getLevel(pct) { return pct >= 100 ? "bad" : pct >= 80 ? "warn" : "ok"; }
 function getColor(pct) { return `var(--bar-${getLevel(pct)})`; }
 function getActual(mi, name) { return parseFloat(actuals[mi+"-"+name]) || 0; }
-// Monthly share of a category's budget: yearly costs count as 1/12 a month
-function catMonthly(c) { const b = parseFloat(c.budget) || 0; return c.per === "yr" ? b / 12 : b; }
+// A category's budget in month mi: monthly as is, yearly costs as 1/12 a month,
+// one-time costs ("once") in full in their own month and nothing in the others
+function catMonthly(c, mi) {
+  const b = parseFloat(c.budget) || 0;
+  if (c.per === "yr") return b / 12;
+  if (c.per === "once") return mi != null && c.month === mi ? b : 0;
+  return b;
+}
 function monthSummary(mi) {
   let tb=0, ts=0;
-  categories.forEach(c => { tb += catMonthly(c); ts += getActual(mi,c.name); });
+  categories.forEach(c => { tb += catMonthly(c, mi); ts += getActual(mi,c.name); });
   return {tb, ts, rem: tb-ts};
 }
 function yearSummary(y) {
@@ -1077,6 +1103,12 @@ function yearSummary(y) {
   yearMonths(y).forEach(id => { const s=monthSummary(id); tb+=s.tb; ts+=s.ts; });
   return {tb, ts, rem:tb-ts};
 }
+// One-time categories that land in month mi (planned there, or spent there)
+function oneTimeIn(mi) {
+  return categories.filter(c => c.per === "once" && (c.month === mi || getActual(mi, c.name)))
+    .map(c => ({ name: c.name, budget: c.month === mi ? (parseFloat(c.budget) || 0) : 0, spent: getActual(mi, c.name) }));
+}
+function oneTimeSpent(mi) { return round2(oneTimeIn(mi).reduce((a, o) => a + o.spent, 0)); }
 function yearSpentFor(y, name) { return round2(yearMonths(y).reduce((a, id) => a + getActual(id, name), 0)); }
 
 // Expected income for a month: every stream that runs that month
@@ -1160,15 +1192,24 @@ function renderCatList() {
           oninput="categories[${i}].budget=this.value;updatePreview()"
           style="padding:8px 8px;font-size:14px" />
       </div>
-      <button class="per-btn${c.per === "yr" ? " yr" : ""}" title="Monthly or yearly amount" onclick="togglePer(${i})">${c.per === "yr" ? "/yr" : "/mo"}</button>
+      <button class="per-btn${c.per === "yr" ? " yr" : c.per === "once" ? " once" : ""}" title="Monthly, yearly or one-time amount" onclick="togglePer(${i})">${c.per === "yr" ? "/yr" : c.per === "once" ? "once" : "/mo"}</button>
       <button class="btn-ghost" onclick="removeCategory(${i})">✕</button>
     </div>
+    ${c.per === "once" ? `<div class="cat-once"><span>Paid in</span><select aria-label="Month it's paid" onchange="setCatMonth(${i},this.value)">${monthOptions(c.month, false)}</select></div>` : ""}
   `).join("");
 }
 
 function togglePer(i) {
-  categories[i].per = categories[i].per === "yr" ? "mo" : "yr";
+  const c = categories[i];
+  c.per = c.per === "yr" ? "once" : c.per === "once" ? "mo" : "yr";
+  if (c.per === "once" && c.month == null) c.month = activeMonth;
   renderCatList();
+  updatePreview();
+  saveSetup();
+}
+
+function setCatMonth(i, v) {
+  categories[i].month = +v;
   updatePreview();
   saveSetup();
 }
@@ -1187,6 +1228,7 @@ function monthOptions(sel, withNoEnd) {
   const ids = new Set();
   for (let id = mid(viewYear - 1, 0); id <= mid(viewYear + 1, 11); id++) ids.add(id);
   (streams || []).forEach(st => { ids.add(st.from); if (st.to != null) ids.add(st.to); });
+  if (sel != null) ids.add(sel);
   let h = withNoEnd ? `<option value=""${sel == null ? " selected" : ""}>No end</option>` : "";
   [...ids].sort((a, b) => a - b).forEach(id => { h += `<option value="${id}"${id === sel ? " selected" : ""}>${monthShort(id)} ${idYear(id)}</option>`; });
   return h;
@@ -1249,6 +1291,7 @@ function headerSub() {
 
 function updatePreview() {
   const total = categories.reduce((s,c)=>s+catMonthly(c),0);
+  const once = categories.filter(c => c.per === "once" && parseFloat(c.budget));
   const yearly = categories.filter(c => c.per === "yr").reduce((s,c)=>s+(parseFloat(c.budget)||0),0);
   const hasData = categories.some(c=>c.budget) || (streams && streams.length);
   const pc = document.getElementById("preview-card");
@@ -1256,6 +1299,8 @@ function updatePreview() {
   document.getElementById("preview-total").textContent = fmt(total);
   document.getElementById("preview-yearly-row").style.display = yearly ? "flex" : "none";
   document.getElementById("preview-yearly").textContent = `${fmt(yearly)}/yr · ${fmt(yearly / 12)}/mo`;
+  document.getElementById("preview-once-row").style.display = once.length ? "flex" : "none";
+  document.getElementById("preview-once").textContent = once.map(c => `${fmt(c.budget)} in ${monthShort(c.month)} ${idYear(c.month)}`).join(" · ");
   const yi = expectedYear(viewYear), avg = yi / 12;
   document.getElementById("preview-inc-label").textContent = `Expected income in ${viewYear}`;
   document.getElementById("preview-inc").textContent = `${fmt(yi)} · ${fmt(avg)}/mo avg`;
@@ -1344,6 +1389,15 @@ function renderSummary() {
   const due = plannedUnpaidIn(activeMonth), proj = round2(net - due);
   const pEl = document.getElementById("summary-planned");
   pEl.style.display = due > 0 ? "flex" : "none";
+  const ot = oneTimeIn(activeMonth), oEl = document.getElementById("summary-onetime");
+  oEl.style.display = ot.length ? "block" : "none";
+  if (ot.length) {
+    const otSpent = round2(ot.reduce((a, o) => a + o.spent, 0)), otBudget = round2(ot.reduce((a, o) => a + o.budget, 0));
+    const what = ot.map(o => `<b>${esc(o.name)}</b> ${fmt(o.spent || o.budget)}`).join(", ");
+    oEl.innerHTML = otSpent
+      ? `One-time cost this month: ${what}. Without it you spent ${fmt(round2(ts - otSpent))}${tb - otBudget > 0 ? ` of ${fmt(round2(tb - otBudget))}` : ""}.`
+      : `One-time cost due this month: ${what}. It's in this month's budget.`;
+  }
   pEl.innerHTML = `<span>Planned still due ${fmt(due)}</span><span>Projected <b style="color:${proj>=0?"var(--success)":"var(--danger)"}">${proj>=0?"+":"-"}${fmt(proj)}</b></span>`;
 
   const card = document.getElementById("summary-card");
@@ -1358,10 +1412,10 @@ function renderCatTracking() {
   const el = document.getElementById("cat-tracking");
   el.innerHTML = categories.map((c, ci) => {
     const budgeted = parseFloat(c.budget)||0;
-    const yearly = c.per === "yr";
+    const yearly = c.per === "yr", once = c.per === "once";
     const spent = getActual(activeMonth, c.name);
-    // Yearly costs track the whole year so far; monthly ones track this month
-    const used = yearly ? yearSpentFor(idYear(activeMonth), c.name) : spent;
+    // Yearly costs track the whole year so far; one-time costs the year they're paid in; monthly ones this month
+    const used = yearly ? yearSpentFor(idYear(activeMonth), c.name) : once ? yearSpentFor(idYear(c.month != null ? c.month : activeMonth), c.name) : spent;
     const pct = budgeted>0 ? (used/budgeted)*100 : 0;
     const color = getColor(pct);
     const key = activeMonth+"-"+c.name;
@@ -1380,15 +1434,20 @@ function renderCatTracking() {
            <button class="add-chip" title="Add transaction" onclick="quickAdd(${ci})">+</button>
          </div>`;
  
-    const leftMeta = yearly ? `Yearly: ${fmt(budgeted)} · ${fmt(used)} so far in ${idYear(activeMonth)}` : `Budget: ${fmt(budgeted)}`;
-    const rightMeta = pct>=100
+    const leftMeta = yearly ? `Yearly: ${fmt(budgeted)} · ${fmt(used)} so far in ${idYear(activeMonth)}`
+      : once ? `One-time: ${fmt(budgeted)} in ${c.month != null ? monthLabel(c.month) : "—"} · ${fmt(used)} paid`
+      : `Budget: ${fmt(budgeted)}`;
+    const rightMeta = once && budgeted > 0 && round2(used) === round2(budgeted)
+      ? `<span>Paid in full</span>`
+      : pct>=100
       ? `<span class="over">${fmt(used-budgeted)} over</span>`
       : `<span>${fmt(budgeted-used)} left${yearly ? " this year" : ""}</span>`;
+    const name = once ? `${c.name}<span class="ot-chip">one-time</span>` : c.name;
  
     return `
       <div class="card">
         <div class="track-header">
-          <span class="track-name">${c.name}</span>
+          <span class="track-name">${name}</span>
           ${rightSide}
         </div>
         <div class="progress-wrap">
@@ -1428,7 +1487,7 @@ function renderOverview() {
     return `
       <div class="overview-row">
         <div class="overview-row-top">
-          <span class="mo-name${i===activeMonth?" active-mo":""}">${m}</span>
+          <span class="mo-name${i===activeMonth?" active-mo":""}">${m}${oneTimeIn(i).length ? '<span class="ot-chip">one-time</span>' : ""}</span>
           <span class="mo-amt">${fmt(ts)} / ${fmt(tb)}</span>
         </div>
         <div class="progress-wrap">
@@ -1644,8 +1703,8 @@ function payPlanned(id) {
   const mi = dueMonth(p.due);
   if (p.paid) {
     // Undo: take the linked transaction back out
-    if (!confirm(`Mark "${p.name}" as not paid? This removes the ${fmt(p.amt)} it logged in ${monthLabel(mi)}.`)) return;
     const t = txns.find(x => x.id === p.txnId);
+    if (!confirm(`Mark "${p.name}" as not paid? This removes the ${fmt(t ? t.amt : p.amt)} it logged in ${monthLabel(mi)}.`)) return;
     if (t) { actuals[t.m+"-"+t.cat] = round2(getActual(t.m, t.cat) - t.amt); txns = txns.filter(x => x.id !== t.id); }
     p.paid = false; p.txnId = null;
   } else {
@@ -1653,11 +1712,22 @@ function payPlanned(id) {
     const cat = categories.some(c => c.name === p.cat) ? p.cat : (categories[0] && categories[0].name);
     if (!cat) { alert("Add a budget category first (Edit Setup)."); return; }
     const tid = Date.now();
-    actuals[mi+"-"+cat] = round2(getActual(mi, cat) + p.amt);
-    txns.unshift({ id: tid, m: mi, cat, amt: p.amt, note: `Planned: ${p.name}`, d: new Date().toISOString() });
+    // Count what was really spent; with no actual amount typed in, the planned amount
+    const a = parseFloat(p.actual), amt = round2(isNaN(a) || a < 0 ? p.amt : a);
+    p.actual = amt;
+    actuals[mi+"-"+cat] = round2(getActual(mi, cat) + amt);
+    txns.unshift({ id: tid, m: mi, cat, amt, note: `Planned: ${p.name}${amt !== p.amt ? ` (planned ${fmt(p.amt)})` : ""}`, d: new Date().toISOString() });
     p.paid = true; p.txnId = tid; p.cat = cat;
   }
   renderBudget();
+}
+
+// Typing the actual amount saves it on the expense without redrawing (so the box keeps focus)
+function setPlannedActual(id, v) {
+  const p = planned.find(x => x.id === id);
+  if (!p || p.paid) return;
+  p.actual = v === "" ? null : round2(parseFloat(v));
+  saveData();
 }
 
 function removePlanned(id) {
@@ -1694,12 +1764,25 @@ function renderPlanned() {
     else if (days < 0) { when = `${-days} day${days===-1?"":"s"} overdue`; cls = "late"; }
     else if (days === 0) { when = "Due today"; cls = "soon"; }
     else { when = `Due ${dateTxt} · in ${days} day${days===1?"":"s"}`; if (days <= 7) cls = "soon"; }
+    // Paid: show what was spent against the plan. Unpaid: a box for the actual amount
+    const t = p.paid ? txns.find(x => x.id === p.txnId) : null;
+    const spentAmt = t ? t.amt : (p.paid && p.actual != null ? p.actual : null);
+    let extra = "";
+    if (p.paid && spentAmt != null && round2(spentAmt) !== round2(p.amt)) {
+      const d = round2(p.amt - spentAmt);
+      extra = `<div class="pl-actual">Spent ${fmt(spentAmt)} of ${fmt(p.amt)} planned · <span class="pl-diff ${d > 0 ? "under" : "over"}">${fmt(d)} ${d > 0 ? "under" : "over"}</span></div>`;
+    } else if (!p.paid) {
+      extra = `<label class="pl-actual">Actual <span class="dollar">$</span><input type="number" step="0.01" inputmode="decimal" placeholder="${p.amt}"
+        value="${p.actual != null && !isNaN(p.actual) ? p.actual : ""}" aria-label="Actual amount spent on ${esc(p.name)}"
+        oninput="setPlannedActual(${p.id}, this.value)" onkeydown="if(event.key==='Enter')payPlanned(${p.id})" /></label>`;
+    }
     return `
       <div class="txn-row pl-row${p.paid ? " paid" : ""}">
         ${tile(p.paid ? "t-gray" : cls === "late" ? "t-red" : cls === "soon" ? "t-amber" : "t-blue", ICON.calendar)}
         <div class="txn-main">
           <div class="txn-cat">${esc(p.name)}</div>
           <div class="txn-sub"><span class="pl-due ${cls}">${when}</span> · ${esc(p.cat)}</div>
+          ${extra}
         </div>
         <span class="txn-amt">${fmt(p.amt)}</span>
         <button class="pl-pay" onclick="payPlanned(${p.id})">${p.paid ? "Undo" : "Mark paid"}</button>
@@ -1713,7 +1796,7 @@ function renderPlanned() {
 // and last month's curve. Year view: one bar per month against the budget.
 let trendView = "month", trendCat = "";
 try { trendView = ["year", "semester"].includes(localStorage.getItem("sb-trend-view")) ? "year" : "month"; } catch (e) {}
-const TREND = { blue: "#7FB2FF", green: "#5FD38D", gray: "#9AA4B8" };
+const TREND = { blue: "#7FB2FF", green: "#5FD38D", gray: "#9AA4B8", violet: "#B69CFF" };
 
 function setTrendView(v) {
   trendView = v;
@@ -1750,9 +1833,9 @@ function monthDaily(mi, cat) {
   for (let d = 1; d <= N; d++) { run += daily[d]; cum[d] = round2(run); }
   return { N, daily, cum, total: round2(total), adj, lastDay, isCur, future: mi > calIdx };
 }
-function catBudget(cat) {
-  return cat ? catMonthly(categories.find(c => c.name === cat) || {})
-             : categories.reduce((s, c) => s + catMonthly(c), 0);
+function catBudget(cat, mi) {
+  return cat ? catMonthly(categories.find(c => c.name === cat) || {}, mi)
+             : categories.reduce((s, c) => s + catMonthly(c, mi), 0);
 }
 function niceMax(v) {
   if (v <= 0) return 100;
@@ -1813,7 +1896,7 @@ function renderTrendMonth() {
   const mi = activeMonth, cat = trendCat || null;
   const cur = monthDaily(mi, cat);
   const prev = monthDaily(mi - 1, cat);
-  const budget = catBudget(cat);
+  const budget = catBudget(cat, mi);
   const N = cur.N, shown = cur.future ? 0 : cur.lastDay;
   const label = cat ? `${monthLabel(mi)} · ${cat}` : monthLabel(mi);
   document.getElementById("trend-title").textContent = label;
@@ -1912,7 +1995,11 @@ function renderTrendMonth() {
 }
 
 function renderTrendYear() {
+  // budget = the steady monthly budget (one-time costs left out of the line); yb = the whole year's
   const cat = trendCat || null, budget = catBudget(cat), ids = yearMonths();
+  const yb = round2(ids.reduce((a, id) => a + catBudget(cat, id), 0));
+  const onceNames = new Set(categories.filter(c => c.per === "once" && (!cat || c.name === cat)).map(c => c.name));
+  const oneT = ids.map(id => round2([...onceNames].reduce((a, n) => a + getActual(id, n), 0)));
   document.getElementById("trend-title").textContent = cat ? `${viewYear} · ${cat}` : `${viewYear}`;
   const spent = ids.map(id => round2(cat ? getActual(id, cat) : monthSummary(id).ts));
   const inc = cat ? null : ids.map(id => monthIncome(id));
@@ -1921,8 +2008,10 @@ function renderTrendYear() {
   const used = spent.filter((v, i) => ids[i] <= calIdx || v !== 0);
   const total = round2(spent.reduce((a, b) => a + b, 0));
   const hi = spent.reduce((b, v, i) => v > spent[b] ? i : b, 0);
-  let k = kpi("Year spent", signed(total), budget ? `of ${fmt(budget * 12)} budget` : "");
-  k += kpi("Monthly average", fmt(used.length ? total / used.length : 0), `${used.length} month${used.length === 1 ? "" : "s"}`);
+  const oneTotal = round2(oneT.reduce((a, b) => a + b, 0));
+  let k = kpi("Year spent", signed(total), yb ? `of ${fmt(yb)} budget` : "");
+  k += kpi("Monthly average", fmt(used.length ? total / used.length : 0),
+    oneTotal && used.length ? `${fmt((total - oneTotal) / used.length)} without one-time costs` : `${used.length} month${used.length === 1 ? "" : "s"}`);
   k += kpi("Highest month", spent[hi] > 0 ? monthName(ids[hi]) : "—", spent[hi] > 0 ? fmt(spent[hi]) : "");
   if (inc) { const yi = yearIncome(viewYear), net = round2(yi - total); k += kpi("Year net", `<span style="color:${net >= 0 ? "var(--success)" : "var(--danger)"}">${net >= 0 ? "+" : "-"}${fmt(net)}</span>`, `${fmt(yi)} received${hasExp ? ` · ${fmt(expectedYear(viewYear))} expected` : ""}`); }
   else k += kpi("Budget / month", fmt(budget), "");
@@ -1939,6 +2028,12 @@ function renderTrendYear() {
     if (v > 0) {
       const top = f.y(v), h = Math.max(2, f.y(0) - top), r = Math.min(4, h / 2);
       g += `<path d="M${cx(i) - bw / 2},${f.y(0)} V${top + r} q0,-${r} ${r},-${r} H${cx(i) + bw / 2 - r} q${r},0 ${r},${r} V${f.y(0)} Z" fill="${TREND.blue}" opacity="${id === activeMonth ? 1 : 0.55}"/>`;
+      // The one-time part of the month sits on top in violet, so a dues month reads as a one-off
+      const o = Math.min(v, Math.max(0, oneT[i]));
+      if (o > 0) {
+        const oTop = top, oBot = f.y(v - o), oh = Math.max(2, oBot - oTop);
+        g += `<path d="M${cx(i) - bw / 2},${oTop + oh} V${oTop + r} q0,-${r} ${r},-${r} H${cx(i) + bw / 2 - r} q${r},0 ${r},${r} V${oTop + oh} Z" fill="${TREND.violet}" opacity="${id === activeMonth ? 1 : 0.7}"/>`;
+      }
       const inside = h > 30;
       labels += `<text class="end-label" paint-order="stroke" stroke="${inside ? (id === activeMonth ? TREND.blue : "#3d5582") : "#121826"}" stroke-width="4" x="${cx(i)}" y="${inside ? top + 17 : top - 7}" text-anchor="middle" style="${inside ? `fill:${id === activeMonth ? "#0b1322" : "var(--text)"}` : ""}">${axisMoney(v)}</text>`;
     }
@@ -1971,6 +2066,7 @@ function renderTrendYear() {
     const i = +el.dataset.i;
     const show = () => {
       let rows = tipRow(`<span class="sw bar" style="background:${TREND.blue}"></span>`, "Spent", signed(spent[i]));
+      if (oneT[i]) rows += tipRow(`<span class="sw bar" style="background:${TREND.violet}"></span>`, "One-time part", fmt(oneT[i]));
       if (budget) rows += tipRow(`<span class="sw sw-dash" style="border-color:${TREND.gray}"></span>`, "Budget", fmt(budget));
       if (hasExp) rows += tipRow(`<span class="sw sw-dash" style="border-color:${TREND.green}"></span>`, "Expected", fmt(exp[i]));
       if (inc) { rows += tipRow(`<span class="sw" style="border-color:${TREND.green}"></span>`, "Income", fmt(inc[i]));
@@ -1983,6 +2079,7 @@ function renderTrendYear() {
   });
 
   let lg = `<span><span class="sw bar" style="background:${TREND.blue}"></span>Spent</span>`;
+  if (oneTotal) lg += `<span><span class="sw bar" style="background:${TREND.violet}"></span>One-time cost</span>`;
   if (budget) lg += `<span><span class="sw sw-dash" style="border-color:${TREND.gray}"></span>Monthly budget</span>`;
   if (inc) lg += `<span><span class="sw" style="border-color:${TREND.green}"></span>Income</span>`;
   if (hasExp) lg += `<span><span class="sw sw-dash" style="border-color:${TREND.green}"></span>Expected income</span>`;

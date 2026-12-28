@@ -14,11 +14,12 @@ The budget runs on a full year (January to December) instead of one fall semeste
 
 - **Expected income** (Edit Setup): add each job or steady source with what it pays per month and the first and last month it runs (or no end). Every amount and month can be edited later. The Income card compares what you've logged each month with what's expected, and the Year chart draws expected income as a dashed line.
 - **Yearly costs**: tap **/mo** next to a category to make it **/yr** (dues, insurance, subscriptions). A yearly cost counts as 1/12 of its amount in each month's budget, and its card tracks spending for the whole year so far.
+- **One-time costs**: tap the category button again to make it **once** and pick the month it's paid. The whole amount lands in that month's budget and nowhere else. That month gets a note saying how much was one-time and what you spent without it, a one-time tag in the overview, and a violet top on its bar in the Year chart. The Year chart's monthly average also shows the figure without one-time costs.
 - **Older saves**: data from the semester version (Aug – Dec) moves into August – December of the year it was logged, the old expected monthly income becomes a "Fall expected income" entry for those months, and monthly repeating income keeps ending in December as before. Months are stored as `year*12 + month`.
 
 ## Upcoming expenses
 
-The **Upcoming Expenses** card holds known future costs (textbooks, trips, dues) with an amount, due date and category. Each one shows a countdown and turns orange inside a week and red when overdue. **Mark paid** logs it as a real transaction in its due month and category, and **Undo** takes it back out. The month summary shows what's still planned for that month and a projected net. Stored in `sb-planned` and synced through Firebase.
+The **Upcoming Expenses** card holds known future costs (textbooks, trips, dues) with an amount, due date and category. Each one shows a countdown and turns orange inside a week and red when overdue. Each one has an **Actual** box for what you really spent. **Mark paid** logs the actual amount (or the planned amount if the box is empty) as a real transaction in its due month and category, and the paid row shows spent vs. planned, and **Undo** takes it back out. The month summary shows what's still planned for that month and a projected net. Stored in `sb-planned` and synced through Firebase.
 
 ## Cloud sync (Firebase)
 
